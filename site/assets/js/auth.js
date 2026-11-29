@@ -4,15 +4,15 @@
    Prices: the prices of the web app's Stripe products cg_{plan}_{billing}
    in every currency it sells in, in Stripe's minor units (cents; yen as
    is), read from its plan list on 13 Nov 2026 and picked the way the web
-   app picks them. Change them here when they change in Stripe. The pages'
-   HTML carries the AUD monthly figures for the first paint.
+   app picks them. On the live site they are read again, live, from the
+   web app's own product list (getdetails; it answers cloudgate-app.com),
+   so a change in Stripe shows without an edit here; this copy shows first
+   and stays if that call fails. The pages' HTML carries the US dollar
+   monthly figures for the first paint.
 
-   Which currency: each visitor sees the currency the web app will charge
-   them, chosen by the web app's own rule: their country (get.geojs.io, as
-   the web app uses) mapped to a currency, used if CloudGate sells in it,
-   otherwise US dollars. The time zone gives a first guess at once, so
-   prices rarely change after load; a currency picked on the pricing page
-   wins over both. */
+   Which currency (owner, 29 Nov): US dollars by default, as checkout
+   starts; "Pay in" offers the currencies the web app sells in. No guess
+   from the visitor's location, no conversion of the website's own. */
 (function () {
   'use strict';
 
@@ -40,26 +40,10 @@
       monthly: { AUD: 2092, USD: 1499, CAD: 2086, EUR: 1293, GBP: 1107, INR: 143056, PKR: 416047, AED: 5505, SAR: 5625, JPY: 2399, CNY: 10083 }
     }
   };
-  /* The web app's tables (premium page): country -> currency, and the
-     currencies Stripe counts without cents. */
-  var COUNTRY_CURRENCY = { US: 'USD', GB: 'GBP', DE: 'EUR', FR: 'EUR', ES: 'EUR', IT: 'EUR', NL: 'EUR', IE: 'EUR',
-    CA: 'CAD', AU: 'AUD', IN: 'INR', PK: 'PKR', AE: 'AED', SA: 'SAR', JP: 'JPY', CN: 'CNY' };
+  /* Stripe counts these without cents. */
   var ZERO_DECIMAL = ['BIF', 'CLP', 'DJF', 'GNF', 'JPY', 'KMF', 'KRW', 'MGA', 'PYG', 'RWF', 'UGX', 'VND', 'VUV', 'XAF', 'XOF', 'XPF'];
   var FALLBACK = 'USD';
   var CURRENCIES = Object.keys(PRICES.pro.monthly).sort();
-  /* Time zone -> country, for the first guess before the lookup answers. */
-  var TZ_COUNTRY = {
-    'Europe/London': 'GB', 'Europe/Belfast': 'GB', 'Europe/Dublin': 'IE', 'Europe/Berlin': 'DE', 'Europe/Busingen': 'DE',
-    'Europe/Paris': 'FR', 'Europe/Madrid': 'ES', 'Africa/Ceuta': 'ES', 'Atlantic/Canary': 'ES', 'Europe/Rome': 'IT',
-    'Europe/Amsterdam': 'NL', 'Asia/Kolkata': 'IN', 'Asia/Calcutta': 'IN', 'Asia/Karachi': 'PK', 'Asia/Dubai': 'AE',
-    'Asia/Riyadh': 'SA', 'Asia/Tokyo': 'JP', 'Asia/Shanghai': 'CN', 'Asia/Urumqi': 'CN', 'Asia/Chongqing': 'CN', 'PRC': 'CN',
-    'America/Toronto': 'CA', 'America/Montreal': 'CA', 'America/Vancouver': 'CA', 'America/Edmonton': 'CA',
-    'America/Winnipeg': 'CA', 'America/Halifax': 'CA', 'America/St_Johns': 'CA', 'America/Regina': 'CA',
-    'America/Moncton': 'CA', 'America/Whitehorse': 'CA', 'America/Yellowknife': 'CA', 'America/Iqaluit': 'CA',
-    'America/Glace_Bay': 'CA', 'America/Goose_Bay': 'CA', 'America/Swift_Current': 'CA', 'America/Dawson_Creek': 'CA',
-    'America/Fort_Nelson': 'CA', 'America/Inuvik': 'CA', 'America/Dawson': 'CA', 'America/Creston': 'CA',
-    'America/Atikokan': 'CA', 'America/Rankin_Inlet': 'CA', 'America/Resolute': 'CA', 'America/Cambridge_Bay': 'CA'
-  };
 
   /* The web app (my.cloudgate-app.com) signs people in and takes payment.
      These parameters tell it what the visitor chose (WEBAPP-HANDOFF.md):
@@ -77,25 +61,16 @@
     if (typeof window.gtag === 'function') window.gtag('event', name, params || {});
   }
 
-  /* ---------- Currency ---------- */
-  function forCountry(cc) {
-    var c = cc && COUNTRY_CURRENCY[String(cc).toUpperCase()];
-    return c && CURRENCIES.indexOf(c) !== -1 ? c : FALLBACK;
-  }
-  function tzCountry() {
-    try {
-      var tz = Intl.DateTimeFormat().resolvedOptions().timeZone || '';
-      if (tz.indexOf('Australia/') === 0) return 'AU';
-      return TZ_COUNTRY[tz] || null;
-    } catch (e) { return null; }
-  }
-  var manual = null, country = null;
+  /* ---------- Currency ----------
+     US dollars unless the visitor picks another in "Pay in" (kept in their
+     browser). The old location guess and its stored country are gone. */
+  var manual = null;
   try {
     var saved = localStorage.getItem('cg-currency');
     if (saved && CURRENCIES.indexOf(saved) !== -1) manual = saved;
-    country = sessionStorage.getItem('cg-country');
+    sessionStorage.removeItem('cg-country');
   } catch (e) {}
-  var currency = manual || forCountry(country || tzCountry());
+  var currency = manual || FALLBACK;
 
   function decimals(cur) { return ZERO_DECIMAL.indexOf(cur) !== -1 ? 0 : 2; }
   function money(minor, cur) {
@@ -245,12 +220,14 @@
   /* Pricing page: a currency picker, like the web app's. */
   var names = null;
   try { names = new Intl.DisplayNames(['en'], { type: 'currency' }); } catch (e) {}
+  function options() {
+    return CURRENCIES.map(function (c) {
+      var n = names ? names.of(c) : '';
+      return '<option value="' + c + '">' + c + (n && n !== c ? ' · ' + n : '') + '</option>';
+    }).join('');
+  }
   doc.querySelectorAll('[data-currency-pick]').forEach(function (box) {
-    box.innerHTML = '<label for="cur-pick">Pay in</label><select id="cur-pick" data-currency>' +
-      CURRENCIES.map(function (c) {
-        var n = names ? names.of(c) : '';
-        return '<option value="' + c + '">' + c + (n && n !== c ? ' · ' + n : '') + '</option>';
-      }).join('') + '</select>';
+    box.innerHTML = '<label for="cur-pick">Pay in</label><select id="cur-pick" data-currency>' + options() + '</select>';
     box.hidden = false;
     box.querySelector('select').addEventListener('change', function (e) {
       manual = e.target.value;
@@ -283,17 +260,53 @@
   renderPrices();
   painted = true;
 
-  /* The visitor's country, as the web app finds it. Only on pages that
-     show prices, once per visit, and never over a currency they picked. */
-  if (!manual && !country && doc.querySelector('[data-price]') && window.fetch) {
-    fetch('https://get.geojs.io/v1/ip/country.json', { credentials: 'omit' })
+  /* The web app's own prices, live: its product list (getdetails), the
+     products cg_{plan}_{billing} and cg_family_monthly_5TB with a price
+     per currency in Stripe's units; the first price above zero in each
+     currency, as the web app picks it. Only on pages that show prices.
+     It answers the live site only; anywhere else, and if the answer fails
+     or is missing a plan or US dollars, the copy above stays. */
+  var API = 'https://192tysdaxh.execute-api.us-east-1.amazonaws.com/getdetails';
+  function applyApi(list) {
+    var byName = {};
+    list.forEach(function (p) {
+      var n = String(p && (p.productName || p.name || p.stripeName) || '').trim().replace(/_(?:test|staging|live|production)$/, '');
+      if (n) byName[n] = p;
+    });
+    function pick(name) {
+      var prod = byName[name], got = {};
+      if (!prod || !Array.isArray(prod.prices)) return null;
+      prod.prices.forEach(function (x) {
+        var cur = String(x && x.currency || '').toUpperCase(), amt = x && (x.unitAmount != null ? x.unitAmount : x.unit_amount);
+        if (/^[A-Z]{3}$/.test(cur) && !(cur in got) && typeof amt === 'number' && amt > 0 && Math.floor(amt) === amt) got[cur] = amt;
+      });
+      return got[FALLBACK] ? got : null;
+    }
+    var next = {}, seen = null, keys = ['plus', 'pro', 'family'];
+    for (var i = 0; i < keys.length; i++) {
+      next[keys[i]] = {};
+      for (var c = 0; c < 2; c++) {
+        var cycle = c ? 'yearly' : 'monthly', got = pick('cg_' + keys[i] + '_' + cycle);
+        if (!got) return false;
+        next[keys[i]][cycle] = got;
+        var curs = Object.keys(got);
+        seen = seen ? seen.filter(function (k) { return curs.indexOf(k) !== -1; }) : curs;
+      }
+    }
+    var five = pick('cg_family_monthly_5TB');
+    if (five) next.family_5tb = { monthly: five };
+    else if (PRICES.family_5tb) next.family_5tb = PRICES.family_5tb;
+    PRICES = next;
+    CURRENCIES = seen.sort();
+    if (CURRENCIES.indexOf(currency) === -1) currency = FALLBACK;
+    doc.querySelectorAll('select[data-currency]').forEach(function (sel) { sel.innerHTML = options(); });
+    renderPrices();
+    return true;
+  }
+  if (doc.querySelector('[data-price]') && window.fetch) {
+    fetch(API, { credentials: 'omit' })
       .then(function (r) { return r.ok ? r.json() : null; })
-      .then(function (d) {
-        var cc = d && d.country;
-        if (!cc || !/^[A-Za-z]{2}$/.test(cc)) return;
-        try { sessionStorage.setItem('cg-country', cc.toUpperCase()); } catch (e) {}
-        if (!manual) setCurrency(forCountry(cc));
-      })
+      .then(function (d) { if (d && Array.isArray(d.products)) applyApi(d.products); })
       .catch(function () {});
   }
 

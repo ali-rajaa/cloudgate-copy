@@ -124,27 +124,19 @@ Stripe webhook, with the Google Ads conversion labels the owner provides.
 ## 7. Prices and currency
 
 The website shows the web app's own Stripe prices (products
-`cg_{plan}_{billing}`, read from its plan list `getdetails` on 13 Nov 2026)
-in all 11 currencies it sells in: AUD, USD, CAD, EUR, GBP, INR, PKR, AED,
-SAR, JPY, CNY. They live in one table in `site/assets/js/auth.js`,
-`PRICES`, in Stripe's minor units, picked the way the web app picks them
-(the first price above zero in the currency).
+`cg_{plan}_{billing}` and `cg_family_monthly_5TB`). On the live site it
+reads them, with the list of currencies, live from the web app's plan list
+`getdetails` (it answers cloudgate-app.com), picked the way the web app
+picks them (the first price above zero in the currency). A copy in
+`site/assets/js/auth.js` (`PRICES`, read 13 Nov 2026) shows first and
+stays if that call fails, so update it too when a price changes.
 
-**Which currency** follows the web app's Premium page exactly, so the
-website and checkout agree:
-
-1. a currency the visitor picked on the website's pricing page (kept in
-   their browser);
-2. otherwise their country from `get.geojs.io` (the service the web app
-   uses), mapped with the web app's table (US→USD, GB→GBP, DE/FR/ES/IT/NL/IE
-   →EUR, CA→CAD, AU→AUD, IN→INR, PK→PKR, AE→AED, SA→SAR, JP→JPY, CN→CNY);
-3. otherwise US dollars.
-
-The time zone gives a first guess before the lookup answers. Prices are
-formatted like the web app (`Intl.NumberFormat('en')`, no decimals for
-yen). The chosen currency travels in the link as `currency=`; the web app
-should open checkout in it (its own manual-currency setting does the
-same).
+**Which currency** (owner, 29 Nov): **US dollars by default**, as checkout
+starts. The website no longer switches visitors to a local currency from
+their location (that showed a conversion checkout didn't match). Visitors
+can pick another currency in "Pay in" (kept in their browser); the list
+is the web app's own. A chosen currency travels in the link as
+`currency=`; the web app should open checkout in it.
 
 | Plan | Stripe product | AUD | USD | GBP | EUR |
 |---|---|---|---|---|---|

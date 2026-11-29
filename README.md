@@ -34,11 +34,10 @@ edited and previewed.
   Family as the featured dark card with a 1TB / 5TB choice (5TB monthly
   only), "Billed in" the visitor's currency, and the web app's feature
   list.
-- **Prices and currency:** the web app's Stripe prices, shown in each
-  visitor's own currency by the web app's own rule (country → currency,
-  US dollars otherwise), with a currency picker on the pricing page. Set
-  in `site/assets/js/auth.js` (`PRICES`); see `WEBAPP-HANDOFF.md`,
-  section 7.
+- **Prices and currency:** the web app's Stripe prices in US dollars by
+  default, read live from the web app's plan list on the live site (a copy
+  in `site/assets/js/auth.js`, `PRICES`, otherwise), with "Pay in" for the
+  web app's other currencies; see `WEBAPP-HANDOFF.md`, section 7.
 - **Special offer:** pages with plan cards offer "Try Pro free for 3 days"
   once per visitor (after 40 seconds, or when a desktop pointer heads for
   the tabs), with the full trial terms. Add `?offer=show` to a page's
